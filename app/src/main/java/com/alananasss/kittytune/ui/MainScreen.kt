@@ -108,7 +108,9 @@ private fun Context.findActivity(): Activity? = when (this) {
 @Composable
 fun MainScreen(
     shouldOpenSearch: Boolean = false,
-    onSearchHandled: () -> Unit = {}
+    onSearchHandled: () -> Unit = {},
+    deepLinkUrl: String? = null,
+    onDeepLinkHandled: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val navController = rememberNavController()
@@ -191,6 +193,49 @@ fun MainScreen(
         }
     }
 
+    val globalNavigate: (String) -> Unit = { id ->
+        if (id == "login_required" || id == "my_profile_menu") {
+            showProfileMenu = true
+        } else if (id == "charts") {
+            navController.navigate("charts")
+        } else if (id == "genres") {
+            navController.navigate("genres")
+        } else if (id == "new_releases") {
+            navController.navigate("new_releases")
+        } else if (id.startsWith("profile:")) {
+            navController.navigate("profile/${id.removePrefix("profile:")}")
+        } else if (id.startsWith("profile/")) {
+            navController.navigate(id)
+        } else if (id.startsWith("playlist_detail/")) {
+            navController.navigate(id)
+        } else if (id.startsWith("genre_playlists/")) {
+            navController.navigate(id)
+        } else if (id == "recognition") {
+            navController.navigate("recognition")
+        } else if (id.startsWith("yt_radio:")) {
+            val rawUrl = id.removePrefix("yt_radio:")
+            val encodedUrl = android.net.Uri.encode(rawUrl)
+            navController.navigate("playlist_detail/yt_radio:$encodedUrl")
+        } else {
+            navController.navigate("playlist_detail/$id")
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        homeViewModel.navigateTo.collect { route ->
+            globalNavigate(route)
+            homeViewModel.clearSearch()
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        homeViewModel.playTrack.collect { track ->
+            playerViewModel.playPlaylist(listOf(track), 0)
+            playerViewModel.isPlayerExpanded = true
+            homeViewModel.clearSearch()
+        }
+    }
+
     if (currentNotification != null) {
         animatingNotification = currentNotification
     }
@@ -246,6 +291,13 @@ fun MainScreen(
             }
             homeViewModel.activateSearch()
             onSearchHandled()
+        }
+    }
+
+    LaunchedEffect(deepLinkUrl) {
+        if (deepLinkUrl != null) {
+            homeViewModel.handleSoundCloudUrl(deepLinkUrl)
+            onDeepLinkHandled()
         }
     }
 
@@ -509,35 +561,7 @@ fun MainScreen(
                     }
 
                     clippedComposable(Screen.Home.route) {
-                        HomeScreen(playerViewModel, homeViewModel, onNavigate = { id ->
-                            if (id == "login_required" || id == "my_profile_menu") {
-                                showProfileMenu = true
-                            } else if (id == "charts") {
-                                navController.navigate("charts")
-                            } else if (id == "genres") {
-                                navController.navigate("genres")
-                            } else if (id == "new_releases") {
-                                navController.navigate("new_releases")
-                            } else if (id.startsWith("profile:")) {
-                                navController.navigate("profile/${id.removePrefix("profile:")}")
-                            } else if (id.startsWith("profile/")) {
-                                navController.navigate(id)
-                            } else if (id.startsWith("playlist_detail/")) {
-                                navController.navigate(id)
-                            } else if (id.startsWith("genre_playlists/")) {
-                                navController.navigate(id)
-                            } else if (id == "recognition") {
-                                navController.navigate("recognition")
-                            }
-                            else if (id.startsWith("yt_radio:")) {
-                                val rawUrl = id.removePrefix("yt_radio:")
-                                val encodedUrl = android.net.Uri.encode(rawUrl)
-                                navController.navigate("playlist_detail/yt_radio:$encodedUrl")
-                            }
-                            else {
-                                navController.navigate("playlist_detail/$id")
-                            }
-                        })
+                        HomeScreen(playerViewModel, homeViewModel, onNavigate = globalNavigate)
                     }
 
                     clippedComposable(Screen.Library.route) {

@@ -67,6 +67,8 @@ import com.zionhuang.innertube.models.YouTubeLocale
     
         private val _shouldOpenSearch = MutableStateFlow(false)
         private val shouldOpenSearch = _shouldOpenSearch.asStateFlow()
+        private val _deepLinkUrl = MutableStateFlow<String?>(null)
+        val deepLinkUrl = _deepLinkUrl.asStateFlow()
         private var showPopups by mutableStateOf(false)
         private var customFontEnabledState by mutableStateOf(false)
         private var fontWghtState by mutableIntStateOf(400)
@@ -130,6 +132,7 @@ import com.zionhuang.innertube.models.YouTubeLocale
     
             setContent {
                 val openSearchState by shouldOpenSearch.collectAsState()
+                val deepLinkUrlState by deepLinkUrl.collectAsState()
                 val scope = rememberCoroutineScope()
                 val lifecycleOwner = LocalLifecycleOwner.current
     
@@ -188,7 +191,9 @@ import com.zionhuang.innertube.models.YouTubeLocale
                     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                         MainScreen(
                             shouldOpenSearch = openSearchState,
-                            onSearchHandled = { _shouldOpenSearch.value = false }
+                            onSearchHandled = { _shouldOpenSearch.value = false },
+                            deepLinkUrl = deepLinkUrlState,
+                            onDeepLinkHandled = { _deepLinkUrl.value = null }
                         )
                         com.alananasss.kittytune.ui.common.CoverViewerOverlay()
                     }
@@ -212,6 +217,12 @@ import com.zionhuang.innertube.models.YouTubeLocale
             // Capture SoundCloud OAuth callback redirects
             val data = intent?.data
             if (data != null) {
+                if ((data.scheme == "http" || data.scheme == "https") && 
+                    data.host?.contains("soundcloud.com") == true &&
+                    data.path?.startsWith("/auth_mobile_callback") != true) {
+                    _deepLinkUrl.value = data.toString()
+                }
+
                 val code = data.getQueryParameter("code")
                 if (code != null) {
                     com.alananasss.kittytune.data.AuthFlowManager.setAuthCode(code)

@@ -24,6 +24,7 @@
     import kotlinx.coroutines.Dispatchers
     import kotlinx.coroutines.flow.MutableSharedFlow
     import kotlinx.coroutines.flow.asSharedFlow
+    import kotlinx.coroutines.channels.BufferOverflow
     import kotlinx.coroutines.Job
     import kotlinx.coroutines.async
     import kotlinx.coroutines.coroutineScope
@@ -87,10 +88,10 @@
         private val gson = com.alananasss.kittytune.utils.AppUtils.gson
         private val tokenManager = TokenManager(application)
     
-        private val _navigateTo = MutableSharedFlow<String>()
+        private val _navigateTo = MutableSharedFlow<String>(replay = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
         val navigateTo = _navigateTo.asSharedFlow()
     
-        private val _playTrack = MutableSharedFlow<Track>()
+        private val _playTrack = MutableSharedFlow<Track>(replay = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
         val playTrack = _playTrack.asSharedFlow()
     
         private fun getString(resId: Int): String = getApplication<Application>().getString(resId)
@@ -154,7 +155,14 @@
 
             val trimmed = query.trim()
 
-            val isSoundCloudUrl = trimmed.startsWith("https://soundcloud.com") || trimmed.startsWith("https://on.soundcloud.com")
+            val isSoundCloudUrl = trimmed.startsWith("https://soundcloud.com") || 
+                    trimmed.startsWith("http://soundcloud.com") ||
+                    trimmed.startsWith("https://m.soundcloud.com") || 
+                    trimmed.startsWith("http://m.soundcloud.com") ||
+                    trimmed.startsWith("https://www.soundcloud.com") || 
+                    trimmed.startsWith("http://www.soundcloud.com") ||
+                    trimmed.startsWith("https://on.soundcloud.com") ||
+                    trimmed.startsWith("http://on.soundcloud.com")
             val isYoutubeUrl = trimmed.contains("youtube.com") || trimmed.contains("youtu.be")
 
             if (isSoundCloudUrl) {
@@ -204,7 +212,7 @@
             }
         }
     
-        private fun handleSoundCloudUrl(url: String) {
+        fun handleSoundCloudUrl(url: String) {
             isSearchLoading = true
             clearSearchResults()
             viewModelScope.launch {

@@ -122,22 +122,6 @@ import kotlinx.coroutines.launch
 
         val isKeyboardOpen = WindowInsets.isImeVisible
 
-        LaunchedEffect(Unit) {
-            homeViewModel.navigateTo.collect { route ->
-                onNavigate(route)
-                homeViewModel.clearSearch()
-                focusManager.clearFocus()
-            }
-        }
-
-        LaunchedEffect(Unit) {
-            homeViewModel.playTrack.collect { track ->
-                playerViewModel.playPlaylist(listOf(track), 0)
-                homeViewModel.clearSearch()
-                focusManager.clearFocus()
-            }
-        }
-
         LaunchedEffect(homeViewModel.isSearching, homeViewModel.searchTrigger) {
             if (homeViewModel.isSearching) {
                 delay(400)
